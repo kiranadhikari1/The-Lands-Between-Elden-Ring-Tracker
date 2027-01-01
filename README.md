@@ -1,20 +1,25 @@
 # Elden Ring Boss Checklist
 
-A simple, interactive checklist for tracking game progress in the base game **Elden Ring**.  
-This web app lets you mark bosses as defeated, update the attempt counter per boss, extract player data into a .txt file, and **automatically saves your progress** locally in your browser.  
-Ideal for completionists who want an easy way to keep track of their journey.
+A responsive, locally saved checklist for tracking Elden Ring bosses and a character's journey through the Lands Between.
 
-## Customization
+## Features
 
-- Modify `script.js` to add or remove bosses  
-- Change styles or background in `index.html`'s `<style>` section
+- Mark bosses defeated and see overall and main story completion progress
+- Collapse regions, expand all regions, or search by boss name and location
+- Filter the list to all, remaining, defeated, or main story bosses
+- Track attempts and the rune level at which each boss was defeated
+- Save starting class and rune level in the current browser
+- Export a readable checklist summary or a JSON backup that can be restored on another device
+- Keep the existing Elden Ring background artwork
 
-## License
+Progress is stored in this browser and does not sync between devices automatically. Use **Download backup** and **Restore backup** to move it.
 
-This project is open-source and free to use.
+## Customize
 
-## Credits
+- Add or edit boss entries in the bosses object near the top of script.js
+- Update the layout and colors in style.css
+- Replace background.png to change the background image
 
-- Boss list compiled from Elden Ring base game content
-- Background image (`background.png`) is from Elden Ring’s official loading screen, © FromSoftware / Bandai Namco Entertainment
-- Developed by [kiranadhikari1]
+## License and credits
+
+This project is open source. The boss list covers base game content. The background image is credited to FromSoftware and Bandai Namco Entertainment.

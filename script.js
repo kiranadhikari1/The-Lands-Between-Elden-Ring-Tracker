@@ -178,325 +178,200 @@ const bosses = {
     { name: "Elden Beast", location: "Erdtree Throne", main: true }
   ]
 };
-// Calculate total main bosses count once
-const totalMainBosses = Object.values(bosses)
-  .flat()
-  .filter(boss => boss.main)
-  .length;
+const totalMainBosses = Object.values(bosses).flat().filter(b => b.main).length;
+const validClasses = ["Vagabond","Warrior","Hero","Bandit","Astrologer","Prophet","Samurai","Prisoner","Confessor","Wretch"];
+const entries = Object.entries(bosses).flatMap(([region,list]) => list.map((boss,index) => ({...boss,region,index,id:region+"-"+index})));
+const bossIds = new Set(entries.map(b => b.id));
+let playerLevel = Math.max(1,Math.min(713,Number.parseInt(saved("playerLevel"),10)||1));
+let playerClass = validClasses.includes(saved("playerClass")) ? saved("playerClass") : "Vagabond";
+let filter = "all", query = "";
 
-// Player level and class management
-let playerLevel = parseInt(localStorage.getItem('playerLevel')) || 1;
-let playerClass = localStorage.getItem('playerClass') || 'Vagabond';
-
-function changeLevel(delta) {
-  playerLevel = Math.max(1, Math.min(713, playerLevel + delta)); // Elden Ring max level is 713
-  localStorage.setItem('playerLevel', playerLevel);
-  updateLevelDisplay();
+function saved(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function put(key,value) {
+  try { localStorage.setItem(key,String(value)); document.getElementById("saveStatus").textContent="Saved in this browser"; }
+  catch { document.getElementById("saveStatus").textContent="Browser storage is unavailable"; }
 }
-
-function updateLevelDisplay() {
-  document.getElementById('levelDisplay').textContent = playerLevel;
+function forget(key) { try { localStorage.removeItem(key); } catch {} }
+function clampLevel(value) { return Math.max(1,Math.min(713,Number.parseInt(value,10)||1)); }
+function initPlayer() {
+  document.getElementById("levelDisplay").value=String(playerLevel);
+  document.getElementById("levelDown").disabled=playerLevel<=1;
+  document.getElementById("levelUp").disabled=playerLevel>=713;
+  document.getElementById("classSelect").value=playerClass;
 }
-
-function updateClass() {
-  const select = document.getElementById('classSelect');
-  playerClass = select.value;
-  localStorage.setItem('playerClass', playerClass);
+function renderDefeatLevel(id,box,bossName) {
+  box.replaceChildren();
+  if (saved(id)!=="true") return;
+  const label=document.createElement("label");
+  label.className="defeat-level-container";
+  label.append("Level");
+  const input=document.createElement("input");
+  input.className="defeat-level-input"; input.type="number"; input.min="1"; input.max="713";
+  input.value=String(clampLevel(saved(id+"-defeatLevel")||playerLevel));
+  input.setAttribute("aria-label","Level defeated at for "+bossName);
+  input.addEventListener("change",()=>{ input.value=String(clampLevel(input.value)); put(id+"-defeatLevel",input.value); });
+  label.append(input); box.append(label);
 }
-
-function initPlayerInfo() {
-  updateLevelDisplay();
-  document.getElementById('classSelect').value = playerClass;
-}
-
-function renderChecklist() {
-  const container = document.getElementById("checklist");
-  container.innerHTML = "";
-
-  Object.entries(bosses).forEach(([region, bossList]) => {
-    const regionDiv = document.createElement("div");
-    regionDiv.className = "region";
-
-    const heading = document.createElement("h2");
-    heading.textContent = region;
-    regionDiv.appendChild(heading);
-
-    bossList.forEach((boss, index) => {
-      const id = `${region}-${index}`;
-      const isMain = boss.main || false;
-      const bossName = boss.name;
-      const bossLocation = boss.location;
-
-      const label = document.createElement("label");
-      label.classList.add("boss-label");
-
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.id = id;
-      input.checked = localStorage.getItem(id) === "true";
-      input.addEventListener("change", () => {
-        localStorage.setItem(id, input.checked);
-        
-        // Track defeat level when boss is checked
-        if (input.checked) {
-          const currentDefeatLevel = localStorage.getItem(id + "-defeatLevel");
-          if (!currentDefeatLevel) {
-            localStorage.setItem(id + "-defeatLevel", playerLevel);
-          }
-        } else {
-          // Remove defeat level when unchecked
-          localStorage.removeItem(id + "-defeatLevel");
-        }
-        
-        updateBossDefeatLevel(id);
-        updateProgressCounter();
+function render() {
+  const root=document.getElementById("checklist"); root.replaceChildren();
+  Object.entries(bosses).forEach(([region,list],regionIndex)=>{
+    const details=document.createElement("details");
+    details.className="region"; details.dataset.region=region;
+    details.open=regionIndex===0||list.some((b,i)=>saved(region+"-"+i)==="true");
+    const summary=document.createElement("summary"); summary.className="region-summary";
+    const arrow=document.createElement("span"); arrow.className="region-chevron"; arrow.setAttribute("aria-hidden","true"); arrow.textContent="›";
+    const title=document.createElement("span"); title.className="region-title"; title.textContent=region;
+    const count=document.createElement("span"); count.className="region-count";
+    summary.append(arrow,title,count);
+    const body=document.createElement("div"); body.className="region-body";
+    const listElement=document.createElement("div"); listElement.className="boss-list";
+    list.forEach((boss,index)=>{
+      const id=region+"-"+index;
+      const row=document.createElement("article"); row.className="boss-row"; row.dataset.main=String(Boolean(boss.main));
+      const line=document.createElement("div"); line.className="boss-main-row";
+      const label=document.createElement("label"); label.className="boss-label";
+      const check=document.createElement("input"); check.type="checkbox"; check.className="boss-checkbox";
+      check.id="boss-"+regionIndex+"-"+index; check.checked=saved(id)==="true";
+      check.setAttribute("aria-label","Mark "+boss.name+" defeated");
+      const name=document.createElement("span");
+      name.className="boss-name"+(boss.main?" main-boss":"")+(boss.name==="Malenia, Blade of Miquella"?" boss-highest":"");
+      name.textContent=boss.name; label.append(check,name);
+      const place=document.createElement("p"); place.className="boss-location"; place.textContent=boss.location;
+      line.append(label,place);
+      const meta=document.createElement("div"); meta.className="boss-meta";
+      const attempts=document.createElement("div"); attempts.className="death-container";
+      const text=document.createElement("span"); text.className="death-label"; text.textContent="Attempts";
+      const minus=document.createElement("button"); minus.type="button"; minus.className="death-button"; minus.textContent="−";
+      minus.title="Remove an attempt"; minus.setAttribute("aria-label","Remove an attempt for "+boss.name);
+      const countText=document.createElement("span"); countText.className="death-count";
+      let deathCount=Math.max(0,Number.parseInt(saved(id+"-deaths")||"0",10)||0);
+      countText.textContent=String(deathCount); minus.disabled=deathCount===0;
+      const plus=document.createElement("button"); plus.type="button"; plus.className="death-button"; plus.textContent="+";
+      plus.title="Add an attempt"; plus.setAttribute("aria-label","Add an attempt for "+boss.name);
+      attempts.append(text,minus,countText,plus);
+      const levelBox=document.createElement("div"); levelBox.className="defeat-level-container";
+      meta.append(attempts,levelBox); row.append(line,meta); listElement.append(row);
+      row.classList.toggle("is-defeated",check.checked); renderDefeatLevel(id,levelBox,boss.name);
+      check.addEventListener("change",()=>{
+        put(id,check.checked);
+        if(check.checked) { if(!saved(id+"-defeatLevel")) put(id+"-defeatLevel",playerLevel); }
+        else forget(id+"-defeatLevel");
+        row.classList.toggle("is-defeated",check.checked); renderDefeatLevel(id,levelBox,boss.name);
+        updateProgress(); applyFilters();
       });
-
-      const nameSpan = document.createElement("span");
-      nameSpan.textContent = bossName;
-      nameSpan.classList.add("boss-name");
-      if (isMain) nameSpan.classList.add("main-boss");
-      if (bossName === "Malenia, Blade of Miquella") {
-        nameSpan.classList.add("boss-highest");
-      }
-
-      const locationSpan = document.createElement("span");
-      locationSpan.textContent = ` (${bossLocation})`;
-      locationSpan.classList.add("boss-location");
-
-      // Defeat level container
-      const defeatLevelContainer = document.createElement("div");
-      defeatLevelContainer.classList.add("defeat-level-container");
-      defeatLevelContainer.id = `defeatLevel-${id}`;
-
-      const deathContainer = document.createElement("div");
-      deathContainer.classList.add("death-container");
-
-      const deathCountSpan = document.createElement("span");
-      deathCountSpan.classList.add("death-count");
-
-      let deathCount = parseInt(localStorage.getItem(id + "-deaths")) || 0;
-      deathCountSpan.textContent = deathCount;
-
-      const incBtn = document.createElement("button");
-      incBtn.textContent = "+";
-      incBtn.classList.add("death-button");
-      incBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        deathCount++;
-        localStorage.setItem(id + "-deaths", deathCount);
-        deathCountSpan.textContent = deathCount;
-        updateProgressCounter();
-      });
-
-      const decBtn = document.createElement("button");
-      decBtn.textContent = "–";
-      decBtn.classList.add("death-button");
-      decBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        if (deathCount > 0) {
-          deathCount--;
-          localStorage.setItem(id + "-deaths", deathCount);
-          deathCountSpan.textContent = deathCount;
-          updateProgressCounter();
-        }
-      });
-
-      deathContainer.appendChild(decBtn);
-      deathContainer.appendChild(deathCountSpan);
-      deathContainer.appendChild(incBtn);
-
-      label.appendChild(input);
-      label.appendChild(nameSpan);
-      label.appendChild(locationSpan);
-      label.appendChild(defeatLevelContainer);
-
-      regionDiv.appendChild(label);
-      
-      // Initialize defeat level display
-      requestAnimationFrame(() => {
-        if (input.checked) {
-          updateBossDefeatLevel(id);
-        }
-      });
-
-      label.appendChild(deathContainer);
+      const changeDeath=delta=>{
+        deathCount=Math.max(0,deathCount+delta); put(id+"-deaths",deathCount);
+        countText.textContent=String(deathCount); minus.disabled=deathCount===0; updateProgress();
+      };
+      minus.addEventListener("click",()=>changeDeath(-1)); plus.addEventListener("click",()=>changeDeath(1));
     });
-
-    container.appendChild(regionDiv);
+    body.append(listElement); details.append(summary,body); root.append(details);
   });
-
-  updateProgressCounter();
+  updateProgress(); applyFilters();
 }
-
-function updateBossDefeatLevel(bossId) {
-  const container = document.getElementById(`defeatLevel-${bossId}`);
-  if (!container) return; 
-  const isDefeated = localStorage.getItem(bossId) === "true";
-  
-  if (isDefeated) {
-    const defeatLevel = localStorage.getItem(bossId + "-defeatLevel") || playerLevel;
-    
-    if (!container.querySelector('.defeat-level-input')) {
-      const levelLabel = document.createElement("span");
-      levelLabel.textContent = "Defeated at level: ";
-      levelLabel.classList.add("defeat-level-label");
-      
-      const levelInput = document.createElement("input");
-      levelInput.type = "number";
-      levelInput.min = "1";
-      levelInput.max = "713";
-      levelInput.value = defeatLevel;
-      levelInput.classList.add("defeat-level-input");
-      
-      levelInput.addEventListener("change", (e) => {
-        const newLevel = Math.max(1, Math.min(713, parseInt(e.target.value) || 1));
-        e.target.value = newLevel;
-        localStorage.setItem(bossId + "-defeatLevel", newLevel);
-      });
-      
-      levelInput.addEventListener("blur", (e) => {
-        const newLevel = Math.max(1, Math.min(713, parseInt(e.target.value) || 1));
-        e.target.value = newLevel;
-        localStorage.setItem(bossId + "-defeatLevel", newLevel);
-      });
-      
-      container.appendChild(levelLabel);
-      container.appendChild(levelInput);
-    }
-  } else {
-    container.innerHTML = "";
-  }
+function updateProgress() {
+  const checks=Array.from(document.querySelectorAll(".boss-checkbox"));
+  const main=checks.filter(c=>c.closest(".boss-row").dataset.main==="true");
+  const beaten=checks.filter(c=>c.checked).length, mainBeaten=main.filter(c=>c.checked).length;
+  const percent=checks.length?100*beaten/checks.length:0, mainPercent=main.length?100*mainBeaten/main.length:0;
+  document.getElementById("progressCounter").textContent=beaten+" / "+checks.length+" defeated";
+  document.getElementById("storyProgressCounter").textContent=mainBeaten+" / "+main.length+" defeated";
+  document.getElementById("progressPercent").textContent=(Math.round(percent*10)/10)+"% complete";
+  document.getElementById("storyProgressPercent").textContent=(Math.round(mainPercent*10)/10)+"% complete";
+  document.getElementById("progressBar").style.width=percent+"%";
+  document.getElementById("storyProgressBar").style.width=mainPercent+"%";
+  document.getElementById("progressBarWrapper").setAttribute("aria-valuenow",String(Math.round(percent)));
+  document.getElementById("storyProgressBarWrapper").setAttribute("aria-valuenow",String(Math.round(mainPercent)));
+  const totalDeaths=Array.from(bossIds).reduce((sum,id)=>sum+(Number.parseInt(saved(id+"-deaths")||"0",10)||0),0);
+  document.getElementById("totalDeathsCounter").textContent=totalDeaths+" "+(totalDeaths===1?"attempt":"attempts")+" recorded";
+  document.querySelectorAll(".region").forEach(region=>{
+    const rows=Array.from(region.querySelectorAll(".boss-checkbox"));
+    region.querySelector(".region-count").textContent=rows.filter(c=>c.checked).length+" / "+rows.length;
+  });
 }
-
-function resetChecklist() {
-  if (confirm("Are you sure you want to reset all progress? This will also reset your level and class.")) {
-    Object.keys(localStorage).forEach((key) => {
-      localStorage.removeItem(key);
+function applyFilters() {
+  let visibleRegions=0;
+  const term=query.trim().toLocaleLowerCase();
+  document.querySelectorAll(".region").forEach(region=>{
+    let visible=0;
+    region.querySelectorAll(".boss-row").forEach(row=>{
+      const check=row.querySelector(".boss-checkbox");
+      const matchesTerm=!term||row.querySelector(".boss-name").textContent.toLocaleLowerCase().includes(term)||row.querySelector(".boss-location").textContent.toLocaleLowerCase().includes(term);
+      const matches=filter==="all"||(filter==="remaining"&&!check.checked)||(filter==="defeated"&&check.checked)||(filter==="story"&&row.dataset.main==="true");
+      row.hidden=!(matchesTerm&&matches); if(matchesTerm&&matches) visible++;
     });
-    playerLevel = 1;
-    playerClass = 'Vagabond';
-    initPlayerInfo();
-    renderChecklist();
-    updateProgressCounter();
-  }
+    region.hidden=visible===0; if(visible>0) visibleRegions++; if(term&&visible) region.open=true;
+  });
+  document.getElementById("emptyState").hidden=visibleRegions>0;
+  document.querySelectorAll(".filter-button").forEach(button=>{
+    const active=button.dataset.filter===filter; button.classList.toggle("is-active",active); button.setAttribute("aria-pressed",String(active));
+  });
+}
+function clearJourney() {
+  forget("playerLevel"); forget("playerClass");
+  bossIds.forEach(id=>{forget(id);forget(id+"-deaths");forget(id+"-defeatLevel");});
+}
+function textSummary() {
+  const checked=entries.filter(b=>saved(b.id)==="true").length;
+  const story=entries.filter(b=>b.main&&saved(b.id)==="true").length;
+  const lines=["ELDEN RING — TARNISHED FIELD GUIDE","Rune level: "+playerLevel,"Starting class: "+playerClass,
+    "All bosses: "+checked+" / "+entries.length,"Main story: "+story+" / "+totalMainBosses,""];
+  entries.forEach(b=>lines.push((saved(b.id)==="true"?"[x] ":"[ ] ")+b.name+(b.main?" (Main story)":"")+" — "+b.region+
+    " | Attempts: "+(saved(b.id+"-deaths")||"0")+" | Defeated at level: "+(saved(b.id)==="true"?(saved(b.id+"-defeatLevel")||"—"):"—")));
+  const link=document.createElement("a"),url=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}));
+  link.href=url;link.download="elden-ring-boss-checklist.txt";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function downloadBackup() {
+  const progress={};
+  entries.forEach(b=>{
+    const defeated=saved(b.id)==="true",deaths=saved(b.id+"-deaths"),level=saved(b.id+"-defeatLevel");
+    if(defeated||deaths||level) progress[b.id]={defeated,deaths:Number.parseInt(deaths||"0",10)||0,defeatLevel:Number.parseInt(level||"0",10)||null};
+  });
+  const data={format:"elden-ring-boss-checklist",version:1,playerLevel,playerClass,progress};
+  const link=document.createElement("a"),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  link.href=url;link.download="elden-ring-boss-checklist-backup.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function restoreBackup(file) {
+  if(!file)return;
+  const reader=new FileReader();
+  reader.addEventListener("load",()=>{
+    try {
+      const data=JSON.parse(String(reader.result));
+      if(data?.format!=="elden-ring-boss-checklist"||data?.version!==1||!data.progress||typeof data.progress!=="object") throw new Error("This is not a supported checklist backup.");
+      if(!confirm("Restore this backup? It will replace this device's current journey."))return;
+      clearJourney();playerLevel=clampLevel(data.playerLevel);playerClass=validClasses.includes(data.playerClass)?data.playerClass:"Vagabond";
+      put("playerLevel",playerLevel);put("playerClass",playerClass);
+      Object.entries(data.progress).forEach(([id,state])=>{
+        if(!bossIds.has(id)||!state||typeof state!=="object")return;
+        const deaths=Math.max(0,Number.parseInt(state.deaths,10)||0);
+        if(state.defeated===true)put(id,true);if(deaths)put(id+"-deaths",deaths);
+        if(state.defeated===true&&state.defeatLevel)put(id+"-defeatLevel",clampLevel(state.defeatLevel));
+      });
+      initPlayer();render();document.getElementById("saveStatus").textContent="Backup restored";
+    } catch(error) { alert(error instanceof Error?error.message:"Could not read this backup."); }
+  });
+  reader.readAsText(file);
 }
 
-function updateProgressCounter() {
-  const allCheckboxes = document.querySelectorAll("#checklist input[type='checkbox']");
-  const total = allCheckboxes.length;
-  const checked = [...allCheckboxes].filter((cb) => cb.checked).length;
-  const percent = total === 0 ? 0 : ((checked / total) * 100).toFixed(1);
-
-  const counterEl = document.getElementById("progressCounter");
-  const storyCounterEl = document.getElementById("storyProgressCounter");
-  const totalDeathsEl = document.getElementById("totalDeathsCounter");
-
-  if (counterEl) {
-    counterEl.textContent = `Bosses defeated: ${checked} / ${total}`;
+document.getElementById("levelDown").addEventListener("click",()=>{playerLevel=clampLevel(playerLevel-1);put("playerLevel",playerLevel);initPlayer();});
+document.getElementById("levelUp").addEventListener("click",()=>{playerLevel=clampLevel(playerLevel+1);put("playerLevel",playerLevel);initPlayer();});
+document.getElementById("classSelect").addEventListener("change",event=>{playerClass=event.currentTarget.value;put("playerClass",playerClass);});
+document.getElementById("bossSearch").addEventListener("input",event=>{query=event.currentTarget.value;applyFilters();});
+document.getElementById("bossSearch").addEventListener("keydown",event=>{if(event.key==="Escape"){event.currentTarget.value="";query="";applyFilters();}});
+document.addEventListener("keydown",event=>{
+  if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName)){
+    event.preventDefault();document.getElementById("bossSearch").focus();
   }
-
-  let storyDefeatedCount = 0;
-  allCheckboxes.forEach((checkbox) => {
-    const [region, index] = checkbox.id.split("-");
-    const boss = bosses[region] && bosses[region][parseInt(index)];
-    if (boss && boss.main && checkbox.checked) {
-      storyDefeatedCount++;
-    }
-  });
-
-  if (storyCounterEl) {
-    storyCounterEl.textContent = `Main Bosses Defeated: ${storyDefeatedCount} / ${totalMainBosses}`;
-  }
-
-  // Calculate total deaths by summing all individual death counts
-  let totalDeaths = 0;
-  Object.keys(localStorage).forEach((key) => {
-    if (key.endsWith("-deaths")) {
-      const val = parseInt(localStorage.getItem(key));
-      if (!isNaN(val)) totalDeaths += val;
-    }
-  });
-
-  if (totalDeathsEl) {
-    totalDeathsEl.textContent = `Total Deaths: ${totalDeaths}`;
-  }
-
-  // Update progress bar
-  const bar = document.getElementById("progressBar");
-  if (bar) {
-    bar.style.width = `${percent}%`;
-    bar.textContent = `${percent}%`;
-  }
-}
-
-function exportData() {
-  if (!confirm("Do you want to export your current checklist data?")) return;
-
-  const playerName = prompt("Enter Player Name:");
-  if (!playerName) {
-    alert("Export cancelled: Player Name is required.");
-    return;
-  }
-
-  const allCheckboxes = document.querySelectorAll("#checklist input[type='checkbox']");
-  const totalBosses = allCheckboxes.length;
-  const checkedBosses = [...allCheckboxes].filter((cb) => cb.checked).length;
-  const percent = totalBosses === 0 ? 0 : ((checkedBosses / totalBosses) * 100).toFixed(1);
-
-  let totalStoryBosses = 0,
-    totalMiniBosses = 0;
-  let beatenStoryBosses = 0,
-    beatenMiniBosses = 0;
-
-  const allBossEntries = [];
-  Object.entries(bosses).forEach(([region, bossList]) => {
-    bossList.forEach((boss, index) => {
-      const isMain = boss.main || false;
-      const bossName = boss.name;
-      const id = `${region}-${index}`;
-      allBossEntries.push({ bossName, isMain, id });
-      if (isMain) totalStoryBosses++;
-      else totalMiniBosses++;
-    });
-  });
-
-  allBossEntries.forEach(({ id, isMain }) => {
-    const checked = localStorage.getItem(id) === "true";
-    if (checked) {
-      if (isMain) beatenStoryBosses++;
-      else beatenMiniBosses++;
-    }
-  });
-
-  let output = `Player: ${playerName}\n`;
-  output += `Level: ${playerLevel}\n`;
-  output += `Class: ${playerClass}\n`;
-  output += `Completion: ${percent}%\n`;
-  output += `Bosses: ${checkedBosses} / ${totalBosses}\n`;
-  output += `Story Bosses: ${beatenStoryBosses} / ${totalStoryBosses}\n`;
-  output += `Mini Bosses: ${beatenMiniBosses} / ${totalMiniBosses}\n\n`;
-
-  allBossEntries.forEach(({ bossName, isMain, id }) => {
-    const beaten = localStorage.getItem(id) === "true";
-    const deathCount = localStorage.getItem(id + "-deaths") || 0;
-    const defeatLevel = localStorage.getItem(id + "-defeatLevel") || "N/A";
-    const statusIcon = beaten ? "✅" : "❌";
-
-    output += `${bossName}: ${statusIcon} [Deaths: ${deathCount}] [Level: ${defeatLevel}]\n`;
-  });
-
-  const blob = new Blob([output], { type: "text/plain" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `eldenring_boss_checklist_${playerName.replace(/\s+/g, "_").toLowerCase()}.txt`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-// Initialize everything when the page loads
-initPlayerInfo();
-renderChecklist();
+});
+document.querySelectorAll(".filter-button").forEach(button=>button.addEventListener("click",()=>{filter=button.dataset.filter;applyFilters();}));
+document.getElementById("expandRegions").addEventListener("click",()=>document.querySelectorAll(".region:not([hidden])").forEach(r=>r.open=true));
+document.getElementById("collapseRegions").addEventListener("click",()=>document.querySelectorAll(".region:not([hidden])").forEach(r=>r.open=false));
+document.getElementById("exportText").addEventListener("click",textSummary);
+document.getElementById("exportBackup").addEventListener("click",downloadBackup);
+document.getElementById("resetChecklist").addEventListener("click",()=>{
+  if(!confirm("Reset this journey? Boss progress, attempts, rune level, and class will be cleared from this browser."))return;
+  clearJourney();playerLevel=1;playerClass="Vagabond";initPlayer();render();
+});
+document.getElementById("importBackupButton").addEventListener("click",()=>document.getElementById("importBackup").click());
+document.getElementById("importBackup").addEventListener("change",event=>{restoreBackup(event.currentTarget.files?.[0]);event.currentTarget.value="";});
+initPlayer();render();

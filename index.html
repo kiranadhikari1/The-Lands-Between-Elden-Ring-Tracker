@@ -1,59 +1,91 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Elden Ring Boss Checklist</title>
-  <link rel="icon" href="background.png" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111713">
+  <meta name="description" content="A personal Elden Ring boss checklist with progress tracking, attempt counts, and local save data.">
+  <title>Elden Ring | Tarnished Field Guide</title>
+  <link rel="icon" href="background.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Uncial+Antiqua&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=MedievalSharp&display=swap" rel="stylesheet">
 </head>
 <body>
-
-  <h1>Elden Ring Boss Checklist</h1>
-  
-  <div class="player-info">
-    <div class="level-container">
-      <span class="class-label">Level:</span>
-      <button class="level-button" onclick="changeLevel(-1)">-</button>
-      <span class="level-display" id="levelDisplay">1</span>
-      <button class="level-button" onclick="changeLevel(1)">+</button>
-    </div>
-    
-    <div class="class-container">
-      <span class="class-label">Class:</span>
-      <select class="class-select" id="classSelect" onchange="updateClass()">
-        <option value="Vagabond">Vagabond</option>
-        <option value="Warrior">Warrior</option>
-        <option value="Hero">Hero</option>
-        <option value="Bandit">Bandit</option>
-        <option value="Astrologer">Astrologer</option>
-        <option value="Prophet">Prophet</option>
-        <option value="Samurai">Samurai</option>
-        <option value="Prisoner">Prisoner</option>
-        <option value="Confessor">Confessor</option>
-        <option value="Wretch">Wretch</option>
-      </select>
-    </div>
-  </div>
-
-  <p>
-    <strong>🟨 Main Story Bosses</strong> are highlighted.
-  </p>
-
-  <div id="countersContainer" class="counters-container" style="color: #f9f9f9; text-shadow: 1px 1px 3px #000;">
-    <p id="progressCounter" style="font-weight: bold; margin: 0.2em 0;"></p>
-    <p id="storyProgressCounter" style="font-weight: bold; margin: 0.2em 0;"></p>
-    <p id="totalDeathsCounter" style="font-weight: bold; margin: 0.2em 0;"></p>
-    <div id="progressBarWrapper">
-      <div id="progressBar"></div>
-    </div>
-  </div>
-
-  <div id="checklist"></div>
-
-  <button class="reset-btn" onclick="resetChecklist()">Reset Checklist</button>
-  <button class="export-btn" onclick="exportData()">Export Checklist</button>
-
+  <header class="hero">
+    <p class="eyebrow">A field guide for the Tarnished</p>
+    <h1>Elden Ring <span>Boss Checklist</span></h1>
+    <p class="hero-copy">Track every encounter, record your attempts, and watch your journey through the Lands Between take shape.</p>
+  </header>
+  <main class="page-shell" id="main">
+    <section class="panel player-panel" aria-labelledby="journey-setup-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">Your save</p><h2 id="journey-setup-title">Journey setup</h2></div>
+        <span class="saved-note" id="saveStatus" role="status">Progress saves in this browser</span>
+      </div>
+      <div class="player-controls">
+        <div class="control-group">
+          <span class="control-label" id="levelLabel">Rune level</span>
+          <div class="level-control" role="group" aria-labelledby="levelLabel">
+            <button class="icon-button" id="levelDown" type="button" aria-label="Decrease rune level" title="Decrease level">−</button>
+            <output class="level-display" id="levelDisplay" aria-live="polite">1</output>
+            <button class="icon-button" id="levelUp" type="button" aria-label="Increase rune level" title="Increase level">+</button>
+          </div>
+        </div>
+        <label class="control-group class-control" for="classSelect">
+          <span class="control-label">Starting class</span>
+          <select class="class-select" id="classSelect">
+            <option value="Vagabond">Vagabond</option><option value="Warrior">Warrior</option><option value="Hero">Hero</option>
+            <option value="Bandit">Bandit</option><option value="Astrologer">Astrologer</option><option value="Prophet">Prophet</option>
+            <option value="Samurai">Samurai</option><option value="Prisoner">Prisoner</option><option value="Confessor">Confessor</option><option value="Wretch">Wretch</option>
+          </select>
+        </label>
+      </div>
+    </section>
+    <section class="panel progress-panel" aria-labelledby="progress-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">The road so far</p><h2 id="progress-title">Journey progress</h2></div>
+        <p class="death-total" id="totalDeathsCounter">0 attempts recorded</p>
+      </div>
+      <div class="progress-grid">
+        <div class="progress-item">
+          <div class="progress-copy"><span>All bosses</span><strong id="progressCounter" aria-live="polite">0 / 0 defeated</strong></div>
+          <div class="progress-track" id="progressBarWrapper" role="progressbar" aria-label="All boss completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="progressBar"></div></div>
+          <span class="progress-percent" id="progressPercent">0% complete</span>
+        </div>
+        <div class="progress-item story-progress">
+          <div class="progress-copy"><span>Main story</span><strong id="storyProgressCounter" aria-live="polite">0 / 0 defeated</strong></div>
+          <div class="progress-track" id="storyProgressBarWrapper" role="progressbar" aria-label="Main story boss completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="storyProgressBar"></div></div>
+          <span class="progress-percent" id="storyProgressPercent">0% complete</span>
+        </div>
+      </div>
+    </section>
+    <section class="checklist-tools" aria-label="Checklist tools">
+      <label class="search-box" for="bossSearch"><span class="search-icon" aria-hidden="true">⌕</span><input id="bossSearch" type="search" placeholder="Search bosses or locations" autocomplete="off"><kbd>/</kbd></label>
+      <div class="filter-row" role="group" aria-label="Filter bosses">
+        <button class="filter-button is-active" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="filter-button" type="button" data-filter="remaining" aria-pressed="false">Remaining</button>
+        <button class="filter-button" type="button" data-filter="defeated" aria-pressed="false">Defeated</button>
+        <button class="filter-button" type="button" data-filter="story" aria-pressed="false">Main story</button>
+      </div>
+      <div class="tool-actions"><button class="subtle-button" id="expandRegions" type="button">Expand regions</button><button class="subtle-button" id="collapseRegions" type="button">Collapse regions</button></div>
+    </section>
+    <p class="legend"><span class="legend-mark" aria-hidden="true"></span> Main story boss</p>
+    <div class="region-grid" id="checklist"></div>
+    <p class="empty-state" id="emptyState" hidden>No bosses match those filters. Try another search or switch to All.</p>
+    <section class="panel backup-panel" aria-label="Progress backup and reset">
+      <div><h2>Keep your journey safe</h2><p>Progress stays in this browser. Export a backup to move it to another device.</p></div>
+      <div class="backup-actions">
+        <button class="button button-secondary" id="exportText" type="button">Export summary</button>
+        <button class="button button-secondary" id="exportBackup" type="button">Download backup</button>
+        <button class="button button-secondary" id="importBackupButton" type="button">Restore backup</button>
+        <input id="importBackup" type="file" accept="application/json,.json" hidden>
+        <button class="button button-danger" id="resetChecklist" type="button">Reset journey</button>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">Your journey is saved locally on this device.</footer>
   <script src="script.js"></script>
 </body>
 </html>
