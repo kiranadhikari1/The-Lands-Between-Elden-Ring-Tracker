@@ -1,6 +1,6 @@
-# Elden Ring Boss Checklist
+# The Lands Between – Elden Ring Tracker
 
-A responsive, locally saved checklist for tracking Elden Ring bosses and a character's journey through the Lands Between.
+An interactive Elden Ring progression tracker for boss defeats, story and overall completion, attempts, and defeat levels. Search and filter encounters by region, then export or restore a portable progress backup. Progress is saved locally in the browser.
 
 ## Features
 
